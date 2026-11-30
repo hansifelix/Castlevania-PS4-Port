@@ -63,7 +63,7 @@ typedef struct {
 } Pipeline;
 static const void *last_shader_address;
 static unsigned log_count;
-static void log(const char *fmt, ...) { (void)fmt; ++log_count; }
+static void vk_ps4_log(const char *fmt, ...) { (void)fmt; ++log_count; }
 static void sceGnmGsRegsSetAddress(GnmGsStageRegisters *r, void *p) {
     last_shader_address = p;
     r->spishaderpgmlogs = (uint32_t)((uintptr_t)p >> 8);
