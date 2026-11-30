@@ -129,7 +129,7 @@ static int positive(void) {
 }
 static int derive_code_pointer(void) {
     uint8_t buf[256]; size_t size;
-    const size_t h = sizeof(GnmGsShader);
+    const size_t h = sizeof(GnmGsShader) + 12; /* slot + input/output semantic tables */
     setup(buf, &size, h);
     GnmShaderMetadata m = metadata_for(buf, h);
     m.shadercode=NULL; m.shadercodesize=0;
