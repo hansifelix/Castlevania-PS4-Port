@@ -10,6 +10,7 @@ on:
       - "tests/test_unsupported_shader_stage_integration.py"
       - "tools/link/patch_unsupported_shader_stage_failclosed.py"
       - "tests/test_geometry_metadata_header_guard.py"
+      - "tests/test_unsupported_shader_stage_patch.py"
       - ".github/workflows/etapa264-draw-guard-host.yml"
   pull_request:
     paths:
@@ -36,3 +37,4 @@ jobs:
           python3 tests/test_unsupported_graphics_stage_binding.py
           python3 tests/test_unsupported_shader_stage_integration.py
           python3 tests/test_geometry_metadata_header_guard.py
+          python3 tests/test_unsupported_shader_stage_patch.py
