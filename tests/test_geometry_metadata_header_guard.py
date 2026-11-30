@@ -10,6 +10,9 @@ from tools.link.patch_unsupported_shader_stage_failclosed import PATCHES
 CASE = PATCHES["src/vk_ps4_pipeline.c"][1]
 
 REAL_TYPES = r"""
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
 #include "gnm_helpers.h"
 #include "gnm_shaderbinary.h"
 typedef struct {
