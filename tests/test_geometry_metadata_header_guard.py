@@ -9,6 +9,25 @@ from tools.link.patch_unsupported_shader_stage_failclosed import PATCHES
 
 CASE = PATCHES["src/vk_ps4_pipeline.c"][1]
 
+REAL_TYPES = r"""
+#include "gnm_helpers.h"
+#include "gnm_shaderbinary.h"
+typedef struct {
+    GnmGsStageRegisters gs_regs;
+    bool has_gs;
+    void *gs_module;
+} Pipeline;
+static const void *last_shader_address;
+static unsigned log_count;
+static void vk_ps4_log(const char *fmt, ...) { (void)fmt; ++log_count; }
+static void test_sceGnmGsRegsSetAddress(GnmGsStageRegisters *r, void *p) {
+    last_shader_address = p;
+    r->spishaderpgmlogs = (uint32_t)((uintptr_t)p >> 8);
+    r->spishaderpgmhigs = (uint32_t)((uintptr_t)p >> 40);
+}
+#define sceGnmGsRegsSetAddress test_sceGnmGsRegsSetAddress
+"""
+
 FIXTURE_TYPES = r"""
 #include <stdint.h>
 #include <stddef.h>
@@ -78,9 +97,9 @@ def extract_case():
         raise AssertionError("production Geometry case missing")
     return CASE[start:]
 
-def compile_and_run():
+def compile_and_run(include_dir=None):
     case = extract_case()
-    harness = FIXTURE_TYPES + r"""
+    harness = (REAL_TYPES if include_dir else FIXTURE_TYPES) + r"""
 static int run_case(uint32_t stage_bit, void *binary, size_t binary_size,
                     GnmShaderMetadata metadata, Pipeline *pipe, void *mod) {
     switch (stage_bit) {
@@ -181,8 +200,16 @@ int main(void) {
         exe = Path(tmp) / "guard"
         src.write_text(harness, encoding="utf-8")
         cc = os.environ.get("CC", "cc")
-        subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+        cmd = [cc, "-std=c11", "-Wall", "-Wextra", "-Werror"]
+        if include_dir:
+            cmd.extend(["-I", str(include_dir)])
+        cmd.extend([str(src), "-o", str(exe)])
+        subprocess.run(cmd, check=True)
         subprocess.run([str(exe)], check=True)
 
 if __name__ == "__main__":
-    compile_and_run()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--include-dir", help="compile against pinned OpenGNM headers instead of fixture structs")
+    args = parser.parse_args()
+    compile_and_run(args.include_dir)
