@@ -126,6 +126,12 @@ PATCHES = {
                                 if (header_bytes >= sizeof(GnmGsShader) &&
                                     header_bytes <= binary_size - stage_offset) {
                                     gs = (const GnmGsShader *)metadata.stage;
+                                    const size_t table_bytes =
+                                        (size_t)gs->common.numinputusageslots * sizeof(GnmInputUsageSlot) +
+                                        (size_t)gs->numinputsemantics * sizeof(GnmVertexInputSemantic) +
+                                        (size_t)gs->numexportsemantics * sizeof(GnmVertexExportSemantic);
+                                    const size_t required_header_bytes =
+                                        (sizeof(GnmGsShader) + table_bytes + 3u) & ~3u;
                                     const size_t code_offset =
                                         (size_t)gs->registers.spishaderpgmlogs;
                                     const size_t derived_code_size =
@@ -134,7 +140,8 @@ PATCHES = {
                                     gs_code_size = metadata.shadercodesize ?
                                         (size_t)metadata.shadercodesize : derived_code_size;
                                     const uintptr_t expected_code = stage + code_offset;
-                                    if (code_offset >= header_bytes &&
+                                    if (header_bytes >= required_header_bytes &&
+                                        code_offset >= header_bytes &&
                                         code_offset <= binary_size - stage_offset &&
                                         gs_code_size != 0 &&
                                         gs_code_size <= binary_size - stage_offset - code_offset &&
