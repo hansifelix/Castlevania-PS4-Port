@@ -4,10 +4,13 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+import sys
 
-from tools.link.patch_unsupported_shader_stage_failclosed import PATCHES
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools.etapa271.patch_geometry_metadata_guard import GEOMETRY_PATCH
 
-CASE = PATCHES["src/vk_ps4_pipeline.c"][1]
+CASE = GEOMETRY_PATCH[1]
 
 REAL_TYPES = r"""
 #include <stdio.h>
