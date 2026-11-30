@@ -161,7 +161,7 @@ PATCHES = {
                         sceGnmGsRegsSetAddress(&pipe->gs_regs, (void *)gs_code);
                     } else {
                         pipe->has_gs = false;
-                        log("nvn: geometry shader metadata rejected: invalid/truncated GNM header");
+                        vk_ps4_log("geometry shader metadata rejected: invalid/truncated GNM header");
                     }
                     /* Store the module regardless — fail-closed draw guard
                      * still rejects unsupported Geometry before layout. */
