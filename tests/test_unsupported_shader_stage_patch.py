@@ -16,7 +16,7 @@ class UnsupportedStagePatchTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(before + "\n", encoding="utf-8")
 
-    def test_patches_all_four_pinned_sources(self):
+    def test_patches_all_pinned_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.make_tree(root)
