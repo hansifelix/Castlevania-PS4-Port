@@ -35,6 +35,7 @@ static void test_sceGnmGsRegsSetAddress(GnmGsStageRegisters *r, void *p) {
 """
 
 FIXTURE_TYPES = r"""
+#include <stdio.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
