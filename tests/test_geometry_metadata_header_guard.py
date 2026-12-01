@@ -169,6 +169,46 @@ static int derive_code_pointer(void) {
     if (!p.has_gs || last_shader_address != (uint8_t *)m.stage+h) return 1;
     return 0;
 }
+static int derived_code_size_positive(void) {
+    uint8_t buf[256]; size_t size;
+    const size_t h = sizeof(GnmGsShader) + 12;
+    setup(buf, &size, h);
+    GnmGsShader *gs=(GnmGsShader *)(buf+sizeof(GnmShaderFileHeader));
+    gs->common.embeddedconstantbufferdqwords=2;
+    size += 32; /* two embedded constant-buffer dwords of 16 bytes each */
+    GnmShaderMetadata m=metadata_for(buf,h);
+    m.shadercode=NULL; m.shadercodesize=0;
+    Pipeline p={0}; int mod=4;
+    last_shader_address=NULL; log_count=0;
+    run_case(VK_SHADER_STAGE_GEOMETRY_BIT,buf,size,m,&p,&mod);
+    if (!p.has_gs || last_shader_address != (uint8_t *)m.stage+h || log_count) return 1;
+    return 0;
+}
+static int derived_code_size_truncated(void) {
+    uint8_t buf[256]; size_t size;
+    const size_t h = sizeof(GnmGsShader) + 12;
+    setup(buf, &size, h);
+    GnmGsShader *gs=(GnmGsShader *)(buf+sizeof(GnmShaderFileHeader));
+    gs->common.embeddedconstantbufferdqwords=2;
+    GnmShaderMetadata m=metadata_for(buf,h);
+    m.shadercode=NULL; m.shadercodesize=0;
+    Pipeline p={0}; int mod=5;
+    last_shader_address=NULL; log_count=0;
+    run_case(VK_SHADER_STAGE_GEOMETRY_BIT,buf,size,m,&p,&mod);
+    if (p.has_gs || last_shader_address || !log_count || p.gs_module != &mod) return 1;
+    return 0;
+}
+static int binary_end_overflow(void) {
+    uint8_t buf[256]; size_t size;
+    const size_t h = sizeof(GnmGsShader) + 12;
+    setup(buf,&size,h);
+    GnmShaderMetadata m=metadata_for(buf,h);
+    Pipeline p={0}; int mod=6;
+    last_shader_address=NULL; log_count=0;
+    run_case(VK_SHADER_STAGE_GEOMETRY_BIT,buf,(size_t)-1,m,&p,&mod);
+    if (p.has_gs || last_shader_address || !log_count || p.gs_module != &mod) return 1;
+    return 0;
+}
 static int rejects(size_t header_bytes, size_t binary_size, int wrong_type,
                    int wrong_magic, int bad_code_offset, int bad_code_size,
                    int bad_code_pointer, int bad_stage_pointer, int bad_header_pointer) {
@@ -193,6 +233,9 @@ static int rejects(size_t header_bytes, size_t binary_size, int wrong_type,
 int main(void) {
     if (positive()) return 1;
     if (derive_code_pointer()) return 2;
+    if (derived_code_size_positive()) return 12;
+    if (derived_code_size_truncated()) return 13;
+    if (binary_end_overflow()) return 14;
     if (rejects(sizeof(GnmGsShader),-1,0,0,0,0,0,0,0)) return 3; /* table bytes missing */
     if (rejects(sizeof(GnmGsShader)+12,-1,0,0,1,0,0,0,0)) return 4;
     if (rejects(sizeof(GnmGsShader)+12,-1,0,0,0,1,0,0,0)) return 5;
@@ -202,7 +245,7 @@ int main(void) {
     if (rejects(sizeof(GnmGsShader)+12,16+sizeof(GnmGsShader)+11,0,0,0,0,0,0,0)) return 9;
     if (rejects(sizeof(GnmGsShader)+12,-1,0,0,0,0,0,1,0)) return 10;
     if (rejects(sizeof(GnmGsShader)+12,-1,0,0,0,0,0,0,1)) return 11;
-    puts("LINGSHU271_GEOMETRY_HEADER_BOUNDS=PASS_11_HOST_CASES_SYNTHETIC");
+    puts("LINGSHU271_GEOMETRY_HEADER_BOUNDS=PASS_14_HOST_CASES_SYNTHETIC");
     return 0;
 }
 """
