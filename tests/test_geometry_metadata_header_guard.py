@@ -18,6 +18,10 @@ REAL_TYPES = r"""
 #include <stdbool.h>
 #include "gnm_helpers.h"
 #include "gnm_shaderbinary.h"
+/* Vulkan stage bit is part of the Vulkan API, not OpenGNM's GNM headers. */
+#ifndef VK_SHADER_STAGE_GEOMETRY_BIT
+#define VK_SHADER_STAGE_GEOMETRY_BIT 0x00000008u
+#endif
 typedef struct {
     GnmGsStageRegisters gs_regs;
     bool has_gs;
