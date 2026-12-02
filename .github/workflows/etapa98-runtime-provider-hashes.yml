@@ -28,6 +28,12 @@ on:
       - "tests/geometry_valid_rejected.cpp"
       - "tests/test_geometry_valid_spirv_failclosed.py"
       - "docs/KAZUMA_ETAPA258_UNSUPPORTED_STAGE.md"
+      - "tools/etapa274/patch_geometry_stage_runtime.py"
+      - "tests/test_geometry_stage_runtime_patch.py"
+      - "tests/test_geometry_stage_runtime_contract.py"
+      - "tests/geometry_stage_reflection.cpp"
+      - "tests/test_geometry_valid_spirv_supported.py"
+      - "docs/KAZUMA_ETAPA274_GEOMETRY_STAGE.md"
   workflow_dispatch:
 
 permissions:
@@ -46,6 +52,7 @@ jobs:
           python3 -m unittest discover -v -s tests -p 'test_public_runtime_symbol_hashes.py'
           python3 -m unittest discover -v -s tests -p 'test_private_aot_provider_hash_join.py'
           python3 -m unittest discover -v -s tests -p 'test_unsupported_shader_stage_patch.py'
+          python3 -m unittest discover -v -s tests -p 'test_geometry_stage_runtime_patch.py'
 
       - name: Instalar LLVM 18 e ferramentas de checkout
         run: |
@@ -133,6 +140,14 @@ jobs:
           clang++-18 -std=c++20 -DNX_SHADERS_STANDALONE -I"$KAZUMA_NX_SOURCE/runtime/src/nvn" "$KAZUMA_NX_SOURCE/runtime/src/nvn/nvn_spirv_reflect.cpp" tests/unsupported_shader_stage_reflection.cpp -o "$RUNNER_TEMP/unsupported-stage-reflection-test"
           "$RUNNER_TEMP/unsupported-stage-reflection-test"
           python3 tests/test_geometry_valid_spirv_failclosed.py "$KAZUMA_NX_SOURCE"
+
+      - name: Habilitar Geometry experimental e validar contrato NVN-Vulkan
+        run: |
+          set -euo pipefail
+          python3 tools/etapa274/patch_geometry_stage_runtime.py "$KAZUMA_NX_SOURCE"
+          python3 tools/etapa274/patch_geometry_stage_runtime.py "$KAZUMA_NX_SOURCE"
+          python3 tests/test_geometry_stage_runtime_contract.py
+          python3 tests/test_geometry_valid_spirv_supported.py "$KAZUMA_NX_SOURCE"
 
       - name: Compilar 87 fontes runtime, metadados e 14 adaptadores PS4
         run: |
