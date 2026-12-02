@@ -20,8 +20,11 @@ O novo \`tools/etapa274/patch_geometry_stage_runtime.py\` modifica somente o che
 4. Mantém slots 3/4 (Tessellation Control/Evaluation) rejeitados e slot 5 (Compute) fora do draw gráfico.
 5. Adiciona \`gs\` à \`PipelineKey\` e cria a lista Vulkan VS → GS → FS.
 6. Usa as saídas de GS, quando presente, como produtor das entradas FS ao calcular inputs não escritos; sem GS continua usando VS.
+7. Mantém um gate explícito no draw: Geometry é refletido e chega ao seletor, mas a chamada é rejeitada antes de layout/pipeline até o ICD PS4 compilar o VS como ES (`PSBC_STAGE_EXPORT`) quando houver GS.
 
-A barreira de draw Etapa 264 continua rejeitando ponteiros nulos e stages Unknown antes de layout, overrides ou gather. Não há fallback para Compute.
+**Por que o gate continua ativo:** no ICD pinado, `vk_ps4_compile_shader_module` ainda mapeia `VK_SHADER_STAGE_VERTEX_BIT` para `PSBC_STAGE_VERTEX`; já o caminho GNM de GS espera `GNM_SHADER_EXPORT`/ES para o estágio anterior. Sem essa conversão, criar o pipeline seria prematuro. O gate evita executar esse caminho incompleto.
+
+A barreira de draw Etapa 264 continua rejeitando ponteiros nulos e stages Unknown antes de layout, overrides ou gather. Não há fallback para Compute nem execução Geometry sem ES.
 
 ## Testes e validação planejada
 
@@ -32,4 +35,4 @@ A barreira de draw Etapa 264 continua rejeitando ponteiros nulos e stages Unknow
 
 ## Limites
 
-Este é suporte experimental de código, não evidência de shader comercial compilado, link executável, Vulkan/GPU funcional, EBOOT, PKG, boot ou gameplay. Nenhum Geometry shader do Castlevania foi usado. TCS/TES continuam bloqueados. A próxima prova necessária é o bundle real de shaders e, depois, validação de pipeline/GPU no PS4; não remover os guards restantes com base apenas em fixtures.
+Este é suporte experimental de reflexão/seleção e scaffolding de pipeline, não execução Geometry. Nenhum shader comercial foi compilado, nenhum pipeline Geometry foi criado e nenhuma GPU/PS4 foi usada. TCS/TES continuam bloqueados. A próxima etapa técnica é implementar no ICD o compile VS→ES com chave de cache separada, validação de metadados/código e extração de semânticas; só então o gate poderá ser reavaliado. Depois disso ainda serão necessários shaders reais e validação de GPU no PS4. Não remover os guards restantes com base apenas em fixtures.

@@ -46,6 +46,8 @@ def main() -> int:
         raise SystemExit("GEOMETRY_PIPELINE_INTEGRATION_CONTRACT_MISSING")
     if "const ShaderInfo* gs = nullptr;" not in draw or "key.vs = vs, key.fs = fs, key.gs = gs;" not in draw:
         raise SystemExit("GEOMETRY_DRAW_PIPELINE_KEY_MISSING")
+    if ("if (gs)" not in draw or "Geometry requires verified ES export-shader support" not in draw:
+        raise SystemExit("GEOMETRY_ES_BACKEND_GATE_MISSING")
     if "const ShaderInfo* gs = nullptr;" not in pipeline_header or "Compute, Geometry };" not in shader_header:
         raise SystemExit("GEOMETRY_STAGE_TYPE_OR_KEY_MISSING")
     if 'case ShaderStage::Geometry: return "geometry";' not in shader_source:
@@ -128,7 +130,7 @@ int main() {
         subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
 
-    print("LINGSHU274_GEOMETRY_STAGE_CONTRACT=PASS_STAGE_FLAG_SELECTOR_PIPELINE_KEY_FS_INTERFACE")
+    print("LINGSHU274_GEOMETRY_STAGE_CONTRACT=PASS_STAGE_FLAG_SELECTOR_PIPELINE_KEY_FS_INTERFACE_ES_GATE_FAILCLOSED")
     return 0
 
 

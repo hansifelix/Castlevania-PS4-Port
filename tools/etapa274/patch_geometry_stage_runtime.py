@@ -145,6 +145,13 @@ PATCHES = {
         if (s->stage == ShaderStage::Vertex) vs = s;
         if (s->stage == ShaderStage::Geometry) gs = s;
         if (s->stage == ShaderStage::Fragment) fs = s;
+    }
+    // The pinned PS4 ICD still compiles a Vulkan Vertex stage as PSBC_STAGE_VERTEX.
+    // A GS pipeline needs that same SPIR-V compiled as PSBC_STAGE_EXPORT (ES).
+    // Keep draws fail-closed until the ICD has a verified ES compile/cache path.
+    if (gs) {
+        log("nvn: draw rejected: Geometry requires verified ES export-shader support");
+        return false;
     }""",
         ),
         ("key.vs = vs, key.fs = fs;", "key.vs = vs, key.fs = fs, key.gs = gs;"),
