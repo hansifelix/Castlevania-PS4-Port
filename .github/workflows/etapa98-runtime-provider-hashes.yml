@@ -13,6 +13,12 @@ on:
       - "tests/test_public_runtime_symbol_hashes.py"
       - "tests/test_private_aot_provider_hash_join.py"
       - ".github/workflows/etapa98-runtime-provider-hashes.yml"
+      - "tools/etapa274/patch_geometry_stage_runtime.py"
+      - "tests/test_geometry_stage_runtime_patch.py"
+      - "tests/test_geometry_stage_runtime_contract.py"
+      - "tests/geometry_stage_reflection.cpp"
+      - "tests/test_geometry_valid_spirv_supported.py"
+      - "docs/KAZUMA_ETAPA274_GEOMETRY_STAGE.md"
   pull_request:
     paths:
       - "tools/link/export_public_runtime_symbol_hashes.py"

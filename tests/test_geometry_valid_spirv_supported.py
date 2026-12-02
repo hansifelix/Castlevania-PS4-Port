@@ -65,7 +65,9 @@ def main() -> int:
     if not assembler or not validator or not compiler:
         raise SystemExit("REQUIRED_SPIRV_TOOLS_OR_CXX_MISSING")
 
-    apply_failclosed(upstream)
+    reflection_source = (upstream / "runtime/src/nvn/nvn_spirv_reflect.cpp").read_text(encoding="utf-8")
+    if "model == 3 ? ShaderStage::Geometry" not in reflection_source:
+        apply_failclosed(upstream)
     apply_geometry(upstream)
     reflect_cpp = upstream / "runtime/src/nvn/nvn_spirv_reflect.cpp"
     include_dir = upstream / "runtime/src/nvn"
