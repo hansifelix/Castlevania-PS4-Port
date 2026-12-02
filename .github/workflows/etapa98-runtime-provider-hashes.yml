@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - kazuma-etapa98-runtime-provider-hashes-20261118
-      - kazuma-etapa258-unsupported-stage-failclosed-20261121
     paths:
       - "tools/link/export_public_runtime_symbol_hashes.py"
       - "tools/link/private_aot_provider_hash_join.py"
