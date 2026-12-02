@@ -74,17 +74,15 @@ static void run_production_guard(const void *binary, size_t binary_size,
 }
 
 static uint8_t *make_psbc_wrapped_geometry(size_t *out_size,
-                                           size_t *out_header_bytes) {
-    enum {
-        kCodeSize = 32,
-        kInputSlots = 2,
-        kInputSemantics = 3,
-        kExportSemantics = 2
-    };
+                                           size_t *out_header_bytes,
+                                           unsigned input_slots,
+                                           unsigned input_semantics,
+                                           unsigned export_semantics) {
+    enum { kCodeSize = 32 };
     const size_t table_bytes =
-        kInputSlots * sizeof(GnmInputUsageSlot) +
-        kInputSemantics * sizeof(GnmVertexInputSemantic) +
-        kExportSemantics * sizeof(GnmVertexExportSemantic);
+        input_slots * sizeof(GnmInputUsageSlot) +
+        input_semantics * sizeof(GnmVertexInputSemantic) +
+        export_semantics * sizeof(GnmVertexExportSemantic);
     const size_t header_bytes =
         (sizeof(GnmGsShader) + table_bytes + 3u) & ~(size_t)3u;
     const size_t container_code_size =
@@ -114,12 +112,12 @@ static uint8_t *make_psbc_wrapped_geometry(size_t *out_size,
     GnmGsShader *gs = (GnmGsShader *)(
         (uint8_t *)fileheader + sizeof(GnmShaderFileHeader));
     gs->common.shadersize = kCodeSize + sizeof(GnmShaderBinaryInfo);
-    gs->common.numinputusageslots = kInputSlots;
+    gs->common.numinputusageslots = (uint8_t)input_slots;
     gs->registers.spishaderpgmlogs = (uint32_t)header_bytes;
     gs->registers.vgtgsoutprimtype = 0x5au;
     gs->registers.vgtgsinstancecnt = 0x33u;
-    gs->numinputsemantics = kInputSemantics;
-    gs->numexportsemantics = kExportSemantics;
+    gs->numinputsemantics = (uint8_t)input_semantics;
+    gs->numexportsemantics = (uint8_t)export_semantics;
 
     uint8_t *tables = (uint8_t *)gs + sizeof(GnmGsShader);
     for (size_t i = 0; i < table_bytes; ++i)
@@ -135,7 +133,7 @@ static uint8_t *make_psbc_wrapped_geometry(size_t *out_size,
     info->version = 7;
     info->type = GNM_SHB_GS;
     info->length = kCodeSize;
-    info->numinputusageslots = kInputSlots;
+    info->numinputusageslots = (uint8_t)input_slots;
 
     *out_size = total_size;
     *out_header_bytes = header_bytes;
@@ -158,7 +156,7 @@ static int expect_guard_rejects(uint8_t *blob, size_t size,
 
 int main(void) {
     size_t blob_size = 0, header_bytes = 0;
-    uint8_t *blob = make_psbc_wrapped_geometry(&blob_size, &header_bytes);
+    uint8_t *blob = make_psbc_wrapped_geometry(&blob_size, &header_bytes, 2, 3, 2);
     if (!blob) return 1;
 
     GnmShaderMetadata metadata;
@@ -219,8 +217,26 @@ int main(void) {
     metadata.shadercode = expected_code + 1;
     if (expect_guard_rejects(blob, blob_size, metadata, mod)) return 9;
 
+    size_t large_size = 0, large_header_bytes = 0;
+    uint8_t *large = make_psbc_wrapped_geometry(
+        &large_size, &large_header_bytes, 255, 255, 255);
+    if (!large) return 10;
+    GnmShaderMetadata large_metadata;
+    if (parse_geometry(large, large_size, &large_metadata) != GNM_ERROR_OK)
+        return 11;
+    GnmShaderFileHeader *large_fh =
+        (GnmShaderFileHeader *)(large + sizeof(PsslBinaryHeader));
+    if ((size_t)large_fh->headersizedwords * 4u >= large_header_bytes)
+        return 12; /* PSBC's uint8 header-size field wrapped at 255 dwords. */
+    Pipeline large_pipe = {0};
+    log_count = 0;
+    run_production_guard(large, large_size, large_metadata, &large_pipe, mod);
+    if (large_pipe.has_gs || large_pipe.gs_module != mod || log_count != 1)
+        return 13; /* truncated table declaration must fail closed. */
+    free(large);
+
     free(blob);
-    puts("LINGSHU273_PSBc_OPENGNM_GEOMETRY_METADATA=PASS_REAL_PARSER_AND_PRODUCTION_GUARD");
+    puts("LINGSHU273_PSBc_OPENGNM_GEOMETRY_METADATA=PASS_REAL_PARSER_AND_PRODUCTION_GUARD_6_CASES");
     return 0;
 }
 '''
