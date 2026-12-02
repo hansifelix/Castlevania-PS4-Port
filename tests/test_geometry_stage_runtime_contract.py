@@ -46,7 +46,7 @@ def main() -> int:
         raise SystemExit("GEOMETRY_PIPELINE_INTEGRATION_CONTRACT_MISSING")
     if "const ShaderInfo* gs = nullptr;" not in draw or "key.vs = vs, key.fs = fs, key.gs = gs;" not in draw:
         raise SystemExit("GEOMETRY_DRAW_PIPELINE_KEY_MISSING")
-    if "const ShaderInfo* gs = nullptr;" not in pipeline_header or "ShaderStage::Geometry" not in shader_header:
+    if "const ShaderInfo* gs = nullptr;" not in pipeline_header or "Compute, Geometry };" not in shader_header:
         raise SystemExit("GEOMETRY_STAGE_TYPE_OR_KEY_MISSING")
     if 'case ShaderStage::Geometry: return "geometry";' not in shader_source:
         raise SystemExit("GEOMETRY_STAGE_NAME_MISSING")
