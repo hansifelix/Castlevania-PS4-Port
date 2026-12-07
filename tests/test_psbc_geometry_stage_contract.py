@@ -35,7 +35,7 @@ def function_body(source: str, signature: str) -> str:
 
 
 def case_value(body: str, case: str, expected: str) -> None:
-    match = re.search(r"case\\s+" + re.escape(case) + r"\\s*:\\s*return\\s+([^;]+);", body)
+    match = re.search(r"case\s+" + re.escape(case) + r"\s*:\s*return\s+([^;]+);", body)
     if not match or match.group(1).strip() != expected:
         raise AssertionError(f"{case} mapping mismatch; expected {expected}")
 
@@ -67,7 +67,7 @@ def audit(root: Path) -> None:
         for case, expected in cases.items():
             case_value(body, case, expected)
 
-    enum = re.search(r"typedef enum\\s*\\{(.*?)\\}\\s*PsbcStage;", header, re.S)
+    enum = re.search(r"typedef enum\s*\{(.*?)\}\s*PsbcStage;", header, re.S)
     if not enum:
         raise AssertionError("PsbcStage enum missing")
     for token in ("PSBC_STAGE_GEOMETRY", "PSBC_STAGE_EXPORT"):
