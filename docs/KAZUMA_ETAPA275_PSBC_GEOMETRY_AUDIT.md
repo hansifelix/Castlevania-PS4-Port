@@ -31,3 +31,17 @@ A etapa 274 mantém corretamente o draw Geometry bloqueado antes de criar pipeli
 ## Limites
 
 Nenhum shader de Castlevania, AOT, RomFS/ExeFS, chave ou binário comercial é usado. Nenhuma GPU ou PS4 é executada. TCS/TES continuam bloqueados. A Etapa 275 corrige a base factual e delimita a próxima investigação; não habilita gameplay Geometry.
+
+
+## Etapa 276 — bloqueio concreto da variante Export (09/12/2026)
+
+A inspeção foi aprofundada até o código RADV pinado, não apenas os nomes dos cabeçalhos:
+
+- `PSBC_STAGE_EXPORT` é convertido em `MESA_SHADER_VERTEX` por `psbc_to_mesa_stage`.
+- O `PsbcCompileOptions` não contém um campo de estágio seguinte. O `switch (mesa_stage)` de `psbc_compile_shader` portanto configura Vertex com `next_stage = MESA_SHADER_FRAGMENT`, inclusive para Export.
+- Em `radv_shader_info.c`, `radv_nir_shader_info_init` apenas copia `stage` e `next_stage`. Mais adiante, o shader-info VS só marca `info->vs.as_es = true` quando `info->next_stage == MESA_SHADER_GEOMETRY`.
+- Consequência: o caminho standalone atual pode construir o invólucro `GNM_SHB_VS_ES` / `GnmEsShader` sem ter selecionado a variante ACO/RADV VS-as-ES. O cabeçalho correto, isoladamente, não prova que o ISA tenha sido compilado como ES.
+
+O teste de contrato agora também verifica essa condição RADV na revisão pinada. A correção de produção ainda não foi feita: precisa fornecer contexto explícito de próximo estágio (ou uma opção de variante ES equivalente), propagar esse contexto ao RADV antes de `radv_nir_shader_info_pass` e testar metadados/args/resultados de compilação com VS→GS. Não basta alterar o cabeçalho final. O draw Geometry permanece bloqueado.
+
+Limites: auditoria de fonte pública e teste de contrato; não executa ACO nesta rodada, não usa shader comercial e não comprova GPU/PS4.
