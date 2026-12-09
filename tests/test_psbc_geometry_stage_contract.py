@@ -79,6 +79,18 @@ def audit(root: Path) -> None:
     if "case PSBC_STAGE_EXPORT: {" not in source or "const GnmEsShader esh" not in source:
         raise AssertionError("Export-shader GNM header construction missing")
 
+    # PSBC_STAGE_EXPORT maps to MESA_SHADER_VERTEX, so the standalone
+    # next_stage switch currently chooses FRAGMENT. In the pinned RADV
+    # shader-info pass, VS is marked as_es only when next_stage is GEOMETRY.
+    # This catches the dangerous case where an ES header wraps ordinary VS ISA.
+    shader_info = (root / "src/amd/vulkan/radv_shader_info.c").read_text(encoding="utf-8")
+    if not re.search(
+        r"if\\s*\\(info->next_stage == MESA_SHADER_GEOMETRY\\)\\s*"
+        r"\\{\\s*info->vs.as_es = true;",
+        shader_info,
+    ):
+        raise AssertionError("pinned RADV VS-as-ES condition changed; review pipeline context")
+    
     stage = function_body(source, "PsbcResult psbc_compile_shader(")
     if "case MESA_SHADER_VERTEX:    stage.next_stage = MESA_SHADER_FRAGMENT;" not in stage:
         raise AssertionError("standalone Vertex next_stage changed; review ES assumptions")
@@ -92,6 +104,7 @@ def audit(root: Path) -> None:
     print("LINGSHU275_PSBC_GEOMETRY_HEADER=CONFIRMED_SOURCE_MAPPING_ONLY")
     print("LINGSHU275_PSBC_EXPORT_HEADER=CONFIRMED_SOURCE_MAPPING_ONLY")
     print("LINGSHU275_STANDALONE_VERTEX_NEXT_STAGE=FRAGMENT_REQUIRES_CONTEXT_REVIEW_FOR_ES")
+    print("LINGSHU276_EXPORT_VARIANT_AS_ES=NOT_SELECTED_WITH_STANDALONE_FRAGMENT_NEXT_STAGE")
     print("LINGSHU275_NO_ACO_OR_PS4_EXECUTION_CLAIM=PASS")
 
 
