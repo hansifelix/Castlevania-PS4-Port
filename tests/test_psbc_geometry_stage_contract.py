@@ -85,8 +85,8 @@ def audit(root: Path) -> None:
     # This catches the dangerous case where an ES header wraps ordinary VS ISA.
     shader_info = (root / "src/amd/vulkan/radv_shader_info.c").read_text(encoding="utf-8")
     if not re.search(
-        r"if\\s*\\(info->next_stage == MESA_SHADER_GEOMETRY\\)\\s*"
-        r"\\{\\s*info->vs.as_es = true;",
+        r"if\s*\(info->next_stage == MESA_SHADER_GEOMETRY\)\s*"
+        r"\{\s*info->vs.as_es = true;",
         shader_info,
     ):
         raise AssertionError("pinned RADV VS-as-ES condition changed; review pipeline context")
