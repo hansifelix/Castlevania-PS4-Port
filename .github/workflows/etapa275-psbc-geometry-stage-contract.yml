@@ -1,0 +1,29 @@
+name: Etapa275 — PSBC Geometry and Export source contract
+
+on:
+  push:
+    branches:
+      - kazuma-etapa258-unsupported-stage-failclosed-20261121
+    paths:
+      - "tests/test_psbc_geometry_stage_contract.py"
+      - "docs/KAZUMA_ETAPA275_PSBC_GEOMETRY_AUDIT.md"
+      - ".github/workflows/etapa275-psbc-geometry-stage-contract.yml"
+  pull_request:
+    paths:
+      - "tests/test_psbc_geometry_stage_contract.py"
+      - "docs/KAZUMA_ETAPA275_PSBC_GEOMETRY_AUDIT.md"
+      - ".github/workflows/etapa275-psbc-geometry-stage-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit pinned upstream PSBC Geometry and Export mappings
+        run: |
+          set -euo pipefail
+          python3 tests/test_psbc_geometry_stage_contract.py

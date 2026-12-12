@@ -1,0 +1,51 @@
+name: Etapa271-272 — Geometry metadata bounds (host only)
+
+on:
+  push:
+    branches:
+      - kazuma-etapa258-unsupported-stage-failclosed-20261121
+    paths:
+      - "tools/etapa271/patch_geometry_metadata_guard.py"
+      - "tests/test_geometry_metadata_header_guard.py"
+      - ".github/workflows/etapa271-geometry-metadata-guard.yml"
+  pull_request:
+    paths:
+      - "tools/etapa271/patch_geometry_metadata_guard.py"
+      - "tests/test_geometry_metadata_header_guard.py"
+      - ".github/workflows/etapa271-geometry-metadata-guard.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  geometry-metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout pinned Vulkan-PS4 ICD source and apply bounds patch
+        run: |
+          set -euo pipefail
+          commit=f4d940b723771b3fe637e8ac0704bb5d6ab19622
+          root="$RUNNER_TEMP/vulkan-ps4"
+          git clone -q --filter=blob:none --sparse https://github.com/PS4-OpenGNM/vulkan-ps4.git "$root"
+          git -C "$root" checkout -q --detach "$commit"
+          git -C "$root" sparse-checkout set src
+          test -s "$root/src/vk_ps4_pipeline.c"
+          python3 tools/etapa271/patch_geometry_metadata_guard.py "$root"
+          python3 tools/etapa271/patch_geometry_metadata_guard.py "$root"
+      - name: Run synthetic ABI guard regression
+        run: |
+          set -euo pipefail
+          python3 tests/test_geometry_metadata_header_guard.py
+      - name: Checkout pinned OpenGNM headers and compile the same production case
+        run: |
+          set -euo pipefail
+          commit=4b295ca54c82c83acf308d1c646a2dfa9ae57350
+          archive="$RUNNER_TEMP/opengnm.tar.gz"
+          root="$RUNNER_TEMP/opengnm"
+          mkdir -p "$root"
+          curl -fsSL "https://github.com/PS4-OpenGNM/opengnm/archive/$commit.tar.gz" -o "$archive"
+          tar -xzf "$archive" -C "$root"
+          python3 tests/test_geometry_metadata_header_guard.py --include-dir "$root/opengnm-$commit/include"

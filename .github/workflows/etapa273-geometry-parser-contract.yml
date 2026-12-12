@@ -1,0 +1,62 @@
+name: Etapa273 — PSBC geometry layout through OpenGNM parser
+
+on:
+  push:
+    branches:
+      - kazuma-etapa258-unsupported-stage-failclosed-20261121
+    paths:
+      - "tests/test_geometry_metadata_parser_contract.py"
+      - "tools/etapa271/patch_geometry_metadata_guard.py"
+      - ".github/workflows/etapa273-geometry-parser-contract.yml"
+  pull_request:
+    paths:
+      - "tests/test_geometry_metadata_parser_contract.py"
+      - "tools/etapa271/patch_geometry_metadata_guard.py"
+      - ".github/workflows/etapa273-geometry-parser-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parser-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch pinned public PSBC and OpenGNM sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          psbc_commit=28697f007862427ebec54388ec972ce6e3545912
+          opengnm_commit=4b295ca54c82c83acf308d1c646a2dfa9ae57350
+          mkdir -p "$RUNNER_TEMP/psbc" "$RUNNER_TEMP/opengnm"
+          curl -fsSL "https://github.com/PS4-OpenGNM/opengnm-psbc/archive/$psbc_commit.tar.gz" \
+            -o "$RUNNER_TEMP/psbc.tar.gz"
+          curl -fsSL "https://github.com/PS4-OpenGNM/opengnm/archive/$opengnm_commit.tar.gz" \
+            -o "$RUNNER_TEMP/opengnm.tar.gz"
+          tar -xzf "$RUNNER_TEMP/psbc.tar.gz" -C "$RUNNER_TEMP/psbc" --strip-components=1
+          tar -xzf "$RUNNER_TEMP/opengnm.tar.gz" -C "$RUNNER_TEMP/opengnm" --strip-components=1
+          test -s "$RUNNER_TEMP/psbc/libpsbc/psbc_compile.c"
+          test -s "$RUNNER_TEMP/psbc/include/pssl_types.h"
+          test -s "$RUNNER_TEMP/opengnm/src/helpers.c"
+          test -s "$RUNNER_TEMP/opengnm/include/gnm_helpers.h"
+
+      - name: Build the real pinned OpenGNM generic library
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/opengnm" -B "$RUNNER_TEMP/opengnm-build" \
+            -DOPENGNM_PLATFORM=generic -DOPENGNM_BUILD_TESTS=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/opengnm-build" --parallel 2
+          test -s "$RUNNER_TEMP/opengnm-build/libopengnm.a"
+
+      - name: Parse PSBC-compatible wrapped Geometry binary and run production guard
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/test_geometry_metadata_parser_contract.py \
+            --opengnm-root "$RUNNER_TEMP/opengnm" \
+            --psbc-root "$RUNNER_TEMP/psbc" \
+            --opengnm-lib "$RUNNER_TEMP/opengnm-build/libopengnm.a"
