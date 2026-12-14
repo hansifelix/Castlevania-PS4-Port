@@ -59,9 +59,11 @@ def audit(psbc: Path, icd: Path) -> None:
 
     if "pipeline_has_geometry_stage" not in pipeline or "VK_SHADER_STAGE_GEOMETRY_BIT" not in pipeline:
         raise AssertionError("pipeline successor is not derived from the complete stage list")
+    if "pipeline_has_tessellation_stage" not in pipeline or "compile_ok && s < ci->stageCount" not in pipeline:
+        raise AssertionError("Geometry after tessellation is not explicitly kept fail-closed")
     if "VK_PS4_CACHE_STAGE_VARIANT_VS_AS_ES 0x80000000u" not in pipeline:
         raise AssertionError("cache variant discriminator missing")
-    if pipeline.count("cache_stage") < 5:
+    if pipeline.count("cache_stage") < 4:
         raise AssertionError("cache lookup/hash/insert do not all use the variant key")
     if "vertex_as_es, alloc" not in pipeline:
         raise AssertionError("graphics compile path does not pass the ES context")

@@ -177,17 +177,26 @@ ICD_PIPELINE_REPLACEMENTS = [
     (
         """        /* Process shader stages */
         bool compile_ok = true;""",
-        """        /* Resolve the graphics successor while the complete stage list is available. */
+        """        /* Resolve only the supported direct VS->GS graph. A GS after
+         * tessellation needs TES-as-ES and remains fail-closed here. */
         bool pipeline_has_geometry_stage = false;
+        bool pipeline_has_tessellation_stage = false;
         for (uint32_t gs = 0; gs < ci->stageCount; gs++) {
-            if (ci->pStages[gs].stage == VK_SHADER_STAGE_GEOMETRY_BIT) {
+            if (ci->pStages[gs].stage == VK_SHADER_STAGE_GEOMETRY_BIT)
                 pipeline_has_geometry_stage = true;
-                break;
-            }
+            if (ci->pStages[gs].stage == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT ||
+                ci->pStages[gs].stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)
+                pipeline_has_tessellation_stage = true;
         }
 
         /* Process shader stages */
-        bool compile_ok = true;""",
+        bool compile_ok = !(pipeline_has_geometry_stage && pipeline_has_tessellation_stage);
+        if (!compile_ok)
+            vk_ps4_log("CreateGraphicsPipelines: tessellation+Geometry successor is not implemented");""",
+    ),
+    (
+        """for (uint32_t s = 0; s < ci->stageCount; s++) {""",
+        """for (uint32_t s = 0; compile_ok && s < ci->stageCount; s++) {""",
     ),
     (
         """            const VkPipelineShaderStageCreateInfo *stage = &ci->pStages[s];
