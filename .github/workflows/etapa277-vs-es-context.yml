@@ -1,0 +1,37 @@
+name: Etapa 277 — VS-as-ES context and cache isolation
+
+on:
+  pull_request:
+    branches:
+      - kazuma-etapa98-runtime-provider-hashes-20261118
+    paths:
+      - "tools/etapa277/**"
+      - "tests/test_vs_es_pipeline_context_patch.py"
+      - "docs/KAZUMA_ETAPA277_VS_ES_PIPELINE_CONTEXT.md"
+      - ".github/workflows/etapa277-vs-es-context.yml"
+  push:
+    branches:
+      - kazuma-etapa258-unsupported-stage-failclosed-20261121
+    paths:
+      - "tools/etapa277/**"
+      - "tests/test_vs_es_pipeline_context_patch.py"
+      - "docs/KAZUMA_ETAPA277_VS_ES_PIPELINE_CONTEXT.md"
+      - ".github/workflows/etapa277-vs-es-context.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-source-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clone and patch pinned public sources
+        run: python3 tests/test_vs_es_pipeline_context_patch.py
+      - name: Check whitespace
+        run: git diff --check
