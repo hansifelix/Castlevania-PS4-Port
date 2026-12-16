@@ -29,6 +29,7 @@ def audit(psbc: Path, icd: Path) -> None:
     compiler = (psbc / "libpsbc/psbc_compile.c").read_text(encoding="utf-8")
     shader = (icd / "src/vk_ps4_shader.c").read_text(encoding="utf-8")
     pipeline = (icd / "src/vk_ps4_pipeline.c").read_text(encoding="utf-8")
+    radv_info = (psbc / "src/amd/vulkan/radv_shader_info.c").read_text(encoding="utf-8")
 
     required = {
         "context API": "PsbcCompileContext",
@@ -49,6 +50,32 @@ def audit(psbc: Path, icd: Path) -> None:
         raise AssertionError("successor is assigned after RADV shader-info")
     if ".psbc_stage = output_psbc_stage" not in compiler:
         raise AssertionError("binary builder does not receive the resolved ES output type")
+
+    # Verify the exact pinned PSBC mappings that turn the selected output variant
+    # into an actual GNM ES header, not merely a changed stage label.
+    es_mappings = {
+        "ES retains the Mesa Vertex compiler stage": "case PSBC_STAGE_EXPORT:     return MESA_SHADER_VERTEX;",
+        "ES uses the GNM Vertex shader type": "case PSBC_STAGE_EXPORT:      return GNM_SHADER_VERTEX;",
+        "ES uses the GNM VS_ES binary type": "case PSBC_STAGE_EXPORT:      return GNM_SHB_VS_ES;",
+        "ES uses the GnmEsShader header layout": "case PSBC_STAGE_EXPORT:      return sizeof(GnmEsShader);",
+    }
+    for label, token in es_mappings.items():
+        if token not in compiler:
+            raise AssertionError("missing exact PSBC mapping: " + label)
+
+    # Verify the pinned RADV consumer actually interprets next_stage=Geometry
+    # as_es and computes the ESGS item size consumed by later lowering/ACO.
+    radv_contract = [
+        "info->next_stage = next_stage;",
+        "if (info->next_stage == MESA_SHADER_GEOMETRY)",
+        "info->vs.as_es = true;",
+        "info->esgs_itemsize = radv_compute_esgs_itemsize",
+    ]
+    for token in radv_contract:
+        if token not in radv_info:
+            raise AssertionError("missing pinned RADV VS-as-ES behavior: " + token)
+    if radv_info.index("info->vs.as_es = true;") > radv_info.index("info->esgs_itemsize = radv_compute_esgs_itemsize"):
+        raise AssertionError("RADV ES metadata ordering changed")
 
     if "compile_context.next_stage = PSBC_STAGE_GEOMETRY" not in shader:
         raise AssertionError("ICD does not send VS-to-Geometry context")
@@ -80,6 +107,8 @@ def audit(psbc: Path, icd: Path) -> None:
     print("LINGSHU277_PSBС_CONTEXT_API=PASS")
     print("LINGSHU277_RADV_NEXT_STAGE_BEFORE_ACO=PASS")
     print("LINGSHU277_GNM_EXPORT_VARIANT=PASS")
+    print("LINGSHU278_EXACT_GNM_ES_HEADER_MAPPING=PASS")
+    print("LINGSHU278_PINNED_RADV_AS_ES_AND_ESGS_METADATA=PASS")
     print("LINGSHU277_PIPELINE_SUCCESSOR=PASS")
     print("LINGSHU277_CACHE_VARIANT_ISOLATION=PASS")
     print("LINGSHU277_LEGACY_API_COMPATIBILITY=PASS")
