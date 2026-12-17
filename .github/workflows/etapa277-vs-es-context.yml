@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/etapa277/**"
       - "tests/test_vs_es_pipeline_context_patch.py"
+      - "tests/etapa279_es_header_abi.c"
       - "docs/KAZUMA_ETAPA277_VS_ES_PIPELINE_CONTEXT.md"
       - ".github/workflows/etapa277-vs-es-context.yml"
   push:
@@ -15,6 +16,7 @@ on:
     paths:
       - "tools/etapa277/**"
       - "tests/test_vs_es_pipeline_context_patch.py"
+      - "tests/etapa279_es_header_abi.c"
       - "docs/KAZUMA_ETAPA277_VS_ES_PIPELINE_CONTEXT.md"
       - ".github/workflows/etapa277-vs-es-context.yml"
   workflow_dispatch:
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Clone and patch pinned public sources
+      - name: Clone and patch pinned public sources; verify ES ABI
         run: python3 tests/test_vs_es_pipeline_context_patch.py
       - name: Check whitespace
         run: git diff --check
