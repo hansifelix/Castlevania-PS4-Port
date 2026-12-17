@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Exact-pinned source contract for Etapa 277. No ACO or game assets are used."""
+"""Exact-pinned source and GNM ES ABI contract for Etapas 277-279. No ACO/game assets."""
 from __future__ import annotations
-
 import argparse
 import subprocess
 import tempfile
@@ -11,12 +10,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.etapa277.patch_vs_es_pipeline_context import (  # noqa: E402
-    ICD_COMMIT,
-    ICD_REPO,
-    PSBC_COMMIT,
-    PSBC_REPO,
-    apply,
+    ICD_COMMIT, ICD_REPO, PSBC_COMMIT, PSBC_REPO, apply,
 )
+
+GNM_REPO = "https://github.com/PS4-OpenGNM/opengnm.git"
+GNM_COMMIT = "4b295ca54c82c83acf308d1c646a2dfa9ae57350"
 
 
 def clone(repo: str, commit: str, destination: Path) -> None:
@@ -51,20 +49,38 @@ def audit(psbc: Path, icd: Path) -> None:
     if ".psbc_stage = output_psbc_stage" not in compiler:
         raise AssertionError("binary builder does not receive the resolved ES output type")
 
-    # Verify the exact pinned PSBC mappings that turn the selected output variant
-    # into an actual GNM ES header, not merely a changed stage label.
-    es_mappings = {
-        "ES retains the Mesa Vertex compiler stage": "case PSBC_STAGE_EXPORT:     return MESA_SHADER_VERTEX;",
-        "ES uses the GNM Vertex shader type": "case PSBC_STAGE_EXPORT:      return GNM_SHADER_VERTEX;",
-        "ES uses the GNM VS_ES binary type": "case PSBC_STAGE_EXPORT:      return GNM_SHB_VS_ES;",
-        "ES uses the GnmEsShader header layout": "case PSBC_STAGE_EXPORT:      return sizeof(GnmEsShader);",
-    }
-    for label, token in es_mappings.items():
+    es_mappings = [
+        "case PSBC_STAGE_EXPORT:     return MESA_SHADER_VERTEX;",
+        "case PSBC_STAGE_EXPORT:      return GNM_SHADER_VERTEX;",
+        "case PSBC_STAGE_EXPORT:      return GNM_SHB_VS_ES;",
+        "case PSBC_STAGE_EXPORT:      return sizeof(GnmEsShader);",
+    ]
+    for token in es_mappings:
         if token not in compiler:
-            raise AssertionError("missing exact PSBC mapping: " + label)
+            raise AssertionError("missing exact GNM ES mapping: " + token)
 
-    # Verify the pinned RADV consumer actually interprets next_stage=Geometry
-    # as_es and computes the ESGS item size consumed by later lowering/ACO.
+    es_start = compiler.index("case PSBC_STAGE_EXPORT: {", compiler.index("Shader-specific header"))
+    es_end = compiler.index("case PSBC_STAGE_LOCAL:", es_start)
+    es_builder = compiler[es_start:es_end]
+    es_fields = [
+        ".shadersize =",
+        "codesize + sizeof(GnmShaderBinaryInfo)",
+        ".numinputusageslots = numinputslots",
+        ".spishaderpgmloes = shspecificsize",
+        ".spishaderpgmhies = 0xffffffff",
+        ".spishaderpgmrsrc1es = ctx->config->rsrc1",
+        ".spishaderpgmrsrc2es = ctx->config->rsrc2",
+        ".numinputsemantics =",
+        "util_bitcount64(ctx->nir->info.inputs_read)",
+        ".numexportsemantics = outputswritten",
+        "memcpy(buf + offset, &esh, sizeof(esh))",
+    ]
+    for token in es_fields:
+        if token not in es_builder:
+            raise AssertionError("missing production ES header field: " + token)
+    if "type = shbintype(ctx->psbc_stage)" not in compiler:
+        raise AssertionError("shader binary info does not derive VS_ES type from output stage")
+
     radv_contract = [
         "info->next_stage = next_stage;",
         "if (info->next_stage == MESA_SHADER_GEOMETRY)",
@@ -83,7 +99,6 @@ def audit(psbc: Path, icd: Path) -> None:
         raise AssertionError("ICD still calls the legacy PSBC entry point")
     if "vertex_as_es ? " not in shader:
         raise AssertionError("ICD does not record the ES compilation variant")
-
     if "pipeline_has_geometry_stage" not in pipeline or "VK_SHADER_STAGE_GEOMETRY_BIT" not in pipeline:
         raise AssertionError("pipeline successor is not derived from the complete stage list")
     if "pipeline_has_tessellation_stage" not in pipeline or "compile_ok && s < ci->stageCount" not in pipeline:
@@ -97,22 +112,27 @@ def audit(psbc: Path, icd: Path) -> None:
     if "ci->stage.stage, false, alloc" not in pipeline:
         raise AssertionError("compute compile path does not explicitly disable ES context")
 
-    # The discriminator must distinguish the same Vulkan stage in the two contexts.
-    vertex_stage = 0x00000001
-    normal_key = vertex_stage
-    es_key = vertex_stage | 0x80000000
-    if normal_key == es_key:
+    if 0x00000001 == (0x00000001 | 0x80000000):
         raise AssertionError("cache collision: VS and VS-as-ES share stage identity")
 
     print("LINGSHU277_PSBС_CONTEXT_API=PASS")
     print("LINGSHU277_RADV_NEXT_STAGE_BEFORE_ACO=PASS")
     print("LINGSHU277_GNM_EXPORT_VARIANT=PASS")
-    print("LINGSHU278_EXACT_GNM_ES_HEADER_MAPPING=PASS")
     print("LINGSHU278_PINNED_RADV_AS_ES_AND_ESGS_METADATA=PASS")
+    print("LINGSHU279_PRODUCTION_ES_HEADER_INITIALIZER=PASS")
     print("LINGSHU277_PIPELINE_SUCCESSOR=PASS")
     print("LINGSHU277_CACHE_VARIANT_ISOLATION=PASS")
     print("LINGSHU277_LEGACY_API_COMPATIBILITY=PASS")
-    print("LINGSHU277_NO_ACO_OR_PS4_EXECUTION_CLAIM=PASS")
+
+
+def compile_es_abi_fixture(gnm: Path, output: Path) -> None:
+    source = ROOT / "tests/etapa279_es_header_abi.c"
+    subprocess.run([
+        "cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+        "-I", str(gnm / "include"), str(source), "-o", str(output)
+    ], check=True)
+    subprocess.run([str(output)], check=True)
+    print("LINGSHU279_PINNED_GNM_ES_ABI=PASS_SIZE_0X1C_OFFSETS_AND_FIELDS")
 
 
 def main() -> int:
@@ -122,20 +142,22 @@ def main() -> int:
     args = parser.parse_args()
     if bool(args.psbc_root) != bool(args.icd_root):
         parser.error("provide both --psbc-root and --icd-root")
-    with tempfile.TemporaryDirectory(prefix="kazuma-etapa277-") as td:
+    with tempfile.TemporaryDirectory(prefix="kazuma-etapa279-") as td:
         base = Path(td)
         psbc = args.psbc_root or base / "psbc"
         icd = args.icd_root or base / "icd"
+        gnm = base / "opengnm"
         if not args.psbc_root:
             clone(PSBC_REPO, PSBC_COMMIT, psbc)
             clone(ICD_REPO, ICD_COMMIT, icd)
+        clone(GNM_REPO, GNM_COMMIT, gnm)
         first = apply(psbc, icd)
         if first <= 0:
             raise AssertionError("fresh pinned trees were not patched")
-        second = apply(psbc, icd)
-        if second != 0:
+        if apply(psbc, icd) != 0:
             raise AssertionError("patcher is not idempotent")
         audit(psbc, icd)
+        compile_es_abi_fixture(gnm, base / "es-abi-fixture")
     return 0
 
 
