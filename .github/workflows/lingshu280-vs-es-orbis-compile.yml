@@ -1,0 +1,110 @@
+name: "Lingshu 280 — VS-as-ES real PS4 cross-compile (no game)"
+on:
+  pull_request:
+    paths:
+      - "tools/etapa277/**"
+      - "tests/test_vs_es_pipeline_context_patch.py"
+      - "tests/etapa279_es_header_abi.c"
+      - ".github/workflows/lingshu280-vs-es-orbis-compile.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vs-es-orbis-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned compiler tools and code generators
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 make python3-mako python3-yaml git curl ca-certificates
+      - name: Fetch exact pinned public PSBC, ICD, OpenGNM and Vulkan headers
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/vs-es-sources"
+          mkdir -p "$root"
+          git clone -q --filter=blob:none https://github.com/PS4-OpenGNM/opengnm-psbc.git "$root/opengnm-psbc"
+          git -C "$root/opengnm-psbc" checkout -q --detach 28697f007862427ebec54388ec972ce6e3545912
+          git clone -q --filter=blob:none https://github.com/PS4-OpenGNM/vulkan-ps4.git "$root/vulkan-ps4"
+          git -C "$root/vulkan-ps4" checkout -q --detach f4d940b723771b3fe637e8ac0704bb5d6ab19622
+          git clone -q --filter=blob:none https://github.com/PS4-OpenGNM/opengnm.git "$root/opengnm"
+          git -C "$root/opengnm" checkout -q --detach 4b295ca54c82c83acf308d1c646a2dfa9ae57350
+          git clone -q --filter=blob:none https://github.com/KhronosGroup/Vulkan-Headers.git "$root/Vulkan-Headers"
+          git -C "$root/Vulkan-Headers" checkout -q --detach acbb9391c0a597272800cd3f4363661c00a27c77
+          test -s "$root/opengnm/include/gnm_shaderbinary.h"
+          test -s "$root/vulkan-ps4/include/vk_ps4_internal.h"
+          test -s "$root/Vulkan-Headers/include/vulkan/vulkan.h"
+          echo "KAZUMA_VS_ES_ROOT=$root" >> "$GITHUB_ENV"
+      - name: Apply and audit the production VS-as-ES patch on pinned source trees
+        run: |
+          set -euo pipefail
+          python3 tests/test_vs_es_pipeline_context_patch.py \
+            --psbc-root "$KAZUMA_VS_ES_ROOT/opengnm-psbc" \
+            --icd-root "$KAZUMA_VS_ES_ROOT/vulkan-ps4"
+      - name: Install checksum-pinned OpenOrbis 0.5.4 SDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openorbis"
+          curl -fL --retry 5 --retry-delay 5 \
+            "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" \
+            -o "$RUNNER_TEMP/openorbis/toolchain.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/openorbis/toolchain.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/openorbis/extracted"
+          tar -xzf "$RUNNER_TEMP/openorbis/toolchain.tar.gz" -C "$RUNNER_TEMP/openorbis/extracted"
+          sdk_link="$(find "$RUNNER_TEMP/openorbis/extracted" -name link.x -type f -print -quit)"
+          test -n "$sdk_link"
+          sdk="$(dirname "$sdk_link")"
+          test -d "$sdk/include"
+          echo "OO_PS4_TOOLCHAIN=$sdk" >> "$GITHUB_ENV"
+          echo "KAZUMA_ORBIS_SDK=$sdk" >> "$GITHUB_ENV"
+      - name: Generate Mesa headers and cross-compile the modified PSBC production unit
+        run: |
+          set -euo pipefail
+          root="$KAZUMA_VS_ES_ROOT"
+          psbc="$root/opengnm-psbc"
+          # The pinned Mesa checkout carries the matching registry XML. The
+          # Makefile expects it at the sibling SPIRV-Headers path for codegen.
+          mkdir -p "$root/SPIRV-Headers/include/spirv"
+          cp "$psbc/src/compiler/spirv/spir-v.xml" "$root/SPIRV-Headers/include/spirv/spir-v.xml"
+          make -C "$psbc" -f Makefile.orbis \
+            libpsbc/psbc_compile.orbis.o \
+            CC=clang-18 CXX=clang++-18 AR=llvm-ar-18 \
+            OPENGNM_INCLUDE="$root/opengnm/include"
+          test -s "$psbc/libpsbc/psbc_compile.orbis.o"
+          readelf -h "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "Machine:.*Advanced Micro Devices X86-64"
+          llvm-nm-18 -g --defined-only "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "psbc_compile_shader_ex"
+          llvm-nm-18 -g --defined-only "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "psbc_compile_shader"
+          echo "LINGSHU280_PSBС_PRODUCTION_PS4_OBJECT=PASS" 
+      - name: Cross-compile the modified ICD shader and pipeline production units
+        run: |
+          set -euo pipefail
+          root="$KAZUMA_VS_ES_ROOT"
+          psbc="$root/opengnm-psbc"
+          icd="$root/vulkan-ps4"
+          gnm="$root/opengnm/include"
+          vkh="$root/Vulkan-Headers/include"
+          common=(
+            --target=x86_64-pc-freebsd12-elf -std=gnu11 -O1 -fPIC
+            -DORBIS -D__ORBIS__ -D__PS4__ -D_GNU_SOURCE
+            -DVK_USE_PLATFORM_PS4=1 -DVK_PS4_HAVE_PSBC=1
+            -isysroot "$OO_PS4_TOOLCHAIN"
+            -I"$OO_PS4_TOOLCHAIN/include" -I"$OO_PS4_TOOLCHAIN/include/orbis"
+            -I"$icd/include" -I"$icd/src" -I"$gnm" -I"$vkh"
+            -I"$psbc/libpsbc" -I"$psbc/include"
+            -I"$psbc/openorbis-compat/include"
+          )
+          mkdir -p "$RUNNER_TEMP/vs-es-objects"
+          clang-18 "${common[@]}" -c "$icd/src/vk_ps4_shader.c" -o "$RUNNER_TEMP/vs-es-objects/vk_ps4_shader.o"
+          clang-18 "${common[@]}" -c "$icd/src/vk_ps4_pipeline.c" -o "$RUNNER_TEMP/vs-es-objects/vk_ps4_pipeline.o"
+          for obj in "$RUNNER_TEMP/vs-es-objects/"*.o; do
+            readelf -h "$obj" | grep -q "Machine:.*Advanced Micro Devices X86-64"
+            readelf -h "$obj" | grep -q "Type:.*REL"
+          done
+          llvm-nm-18 -g --defined-only "$RUNNER_TEMP/vs-es-objects/vk_ps4_shader.o" | grep -q "vk_ps4_compile_shader_module"
+          llvm-nm-18 -g --undefined-only "$RUNNER_TEMP/vs-es-objects/vk_ps4_shader.o" | grep -q "psbc_compile_shader_ex"
+          llvm-nm-18 -g --undefined-only "$RUNNER_TEMP/vs-es-objects/vk_ps4_pipeline.o" | grep -q "vk_ps4_compile_shader_module"
+          echo "LINGSHU280_ICD_SHADER_AND_PIPELINE_PS4_OBJECTS=PASS"
+          echo "LINGSHU280_TARGET=x86_64-pc-freebsd12-elf"
+          echo "LINGSHU280_SCOPE=THREE_PRODUCTION_OBJECTS_ONLY_NO_AOT_NO_GAME_NO_LINK_NO_HARDWARE"
