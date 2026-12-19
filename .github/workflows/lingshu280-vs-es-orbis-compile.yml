@@ -76,7 +76,7 @@ jobs:
           readelf -h "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "Machine:.*Advanced Micro Devices X86-64"
           llvm-nm-18 -g --defined-only "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "psbc_compile_shader_ex"
           llvm-nm-18 -g --defined-only "$psbc/libpsbc/psbc_compile.orbis.o" | grep -q "psbc_compile_shader"
-          echo "LINGSHU280_PSBС_PRODUCTION_PS4_OBJECT=PASS" 
+          echo "LINGSHU280_PSBC_PRODUCTION_PS4_OBJECT=PASS" 
       - name: Cross-compile the modified ICD shader and pipeline production units
         run: |
           set -euo pipefail
