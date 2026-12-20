@@ -68,6 +68,12 @@ jobs:
           # Makefile expects it at the sibling SPIRV-Headers path for codegen.
           mkdir -p "$root/SPIRV-Headers/include/spirv"
           cp "$psbc/src/compiler/spirv/spir-v.xml" "$root/SPIRV-Headers/include/spirv/spir-v.xml"
+          # Meson normally generates this Mesa format enum header. The pinned
+          # Makefile.orbis generates NIR/ACO headers but omits this Meson target.
+          python3 "$psbc/src/util/format/u_format_table.py" \
+            "$psbc/src/util/format/u_format.yaml" --enums \
+            > "$psbc/src/util/format/u_format_gen.h"
+          test -s "$psbc/src/util/format/u_format_gen.h"
           make -C "$psbc" -f Makefile.orbis \
             libpsbc/psbc_compile.orbis.o \
             CC=clang-18 CXX=clang++-18 AR=llvm-ar-18 \
