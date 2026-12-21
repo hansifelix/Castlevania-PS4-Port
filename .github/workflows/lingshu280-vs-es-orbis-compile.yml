@@ -74,6 +74,13 @@ jobs:
             "$psbc/src/util/format/u_format.yaml" --enums \
             > "$psbc/src/util/format/u_format_gen.h"
           test -s "$psbc/src/util/format/u_format_gen.h"
+          # Meson's custom_target for shader_stats.h is not part of Makefile.orbis.
+          # Generate the exact pinned Mesa header from its original schema + XML.
+          python3 "$psbc/src/util/process_shader_stats.py" \
+            "$psbc/src/util/shader_stats.rnc" \
+            "$psbc/src/util/shader_stats.xml" \
+            > "$psbc/src/util/shader_stats.h"
+          test -s "$psbc/src/util/shader_stats.h"
           make -C "$psbc" -f Makefile.orbis \
             libpsbc/psbc_compile.orbis.o \
             CC=clang-18 CXX=clang++-18 AR=llvm-ar-18 \
