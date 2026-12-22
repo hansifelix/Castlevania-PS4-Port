@@ -84,7 +84,7 @@ jobs:
           # The pinned Mesa Makefile also omits this Meson-generated GLSL header.
           # Generate it from the original pinned builtin type definitions.
           python3 "$psbc/src/compiler/builtin_types_h.py" \
-            > "$psbc/src/compiler/builtin_types.h"
+            "$psbc/src/compiler/builtin_types.h"
           test -s "$psbc/src/compiler/builtin_types.h"
           make -C "$psbc" -f Makefile.orbis \
             libpsbc/psbc_compile.orbis.o \
