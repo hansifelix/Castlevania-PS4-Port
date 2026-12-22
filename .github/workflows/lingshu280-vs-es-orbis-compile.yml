@@ -81,6 +81,11 @@ jobs:
             "$psbc/src/util/shader_stats.xml" \
             > "$psbc/src/util/shader_stats.h"
           test -s "$psbc/src/util/shader_stats.h"
+          # The pinned Mesa Makefile also omits this Meson-generated GLSL header.
+          # Generate it from the original pinned builtin type definitions.
+          python3 "$psbc/src/compiler/builtin_types_h.py" \
+            > "$psbc/src/compiler/builtin_types.h"
+          test -s "$psbc/src/compiler/builtin_types.h"
           make -C "$psbc" -f Makefile.orbis \
             libpsbc/psbc_compile.orbis.o \
             CC=clang-18 CXX=clang++-18 AR=llvm-ar-18 \
