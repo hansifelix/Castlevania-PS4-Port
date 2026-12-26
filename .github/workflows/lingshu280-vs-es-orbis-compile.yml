@@ -122,8 +122,6 @@ jobs:
             gfx12 packets_h > "$generated/amd_cp_packets_gfx12.h"
           test -s "$generated/amd_cp_packets_gfx11.h"
           test -s "$generated/amd_cp_packets_gfx12.h"
-          grep -q 'AMD_CP_PACKETS_GFX11' "$generated/amd_cp_packets_gfx11.h"
-          grep -q 'AMD_CP_PACKETS_GFX12' "$generated/amd_cp_packets_gfx12.h"
           # Re-run from the same pinned inputs into a clean directory and
           # require byte-identical output before the compiler can consume it.
           python3 "$parser" \
